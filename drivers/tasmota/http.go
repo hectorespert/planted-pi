@@ -65,8 +65,7 @@ func (m *httpDriver) doRequest(url string) (*http.Response, error) {
 	return c.Do(req)
 }
 
-func (m *httpDriver) readBody(body io.ReadCloser) ([]byte, error) {
-	defer body.Close()
+func (m *httpDriver) readBody(body io.Reader) ([]byte, error) {
 	msg, err := io.ReadAll(body)
 	if err != nil {
 		return nil, err
@@ -81,6 +80,7 @@ func (m *httpDriver) LastState() bool {
 	if err != nil {
 		return false
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		return false
 	}
@@ -112,6 +112,7 @@ func (m *httpDriver) Set(value float64) error {
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode == 200 {
 		return nil
 	}
@@ -129,6 +130,7 @@ func (m *httpDriver) Write(b bool) error {
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode == 200 {
 		return nil
 	}
