@@ -2,6 +2,7 @@ package tasmota
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -394,5 +395,97 @@ func TestHttpDriver_PinsExposeSameDriver(t *testing.T) {
 	}
 	if _, err := d.Pins(hal.AnalogInput); err == nil {
 		t.Error("Pins(AnalogInput): expected an unsupported capability error")
+	}
+}
+
+// trackedBody records whether the driver closed a response body.
+type trackedBody struct {
+	io.ReadCloser
+	mu     *sync.Mutex
+	closed bool
+}
+
+func (b *trackedBody) Close() error {
+	b.mu.Lock()
+	b.closed = true
+	b.mu.Unlock()
+	return b.ReadCloser.Close()
+}
+
+// bodyTracker wraps every response body so a test can check that each one
+// was closed.
+type bodyTracker struct {
+	next   http.RoundTripper
+	mu     sync.Mutex
+	bodies []*trackedBody
+}
+
+func (bt *bodyTracker) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := bt.next.RoundTrip(r)
+	if err != nil {
+		return nil, err
+	}
+	body := &trackedBody{ReadCloser: resp.Body, mu: &bt.mu}
+	bt.mu.Lock()
+	bt.bodies = append(bt.bodies, body)
+	bt.mu.Unlock()
+	resp.Body = body
+	return resp, nil
+}
+
+func (bt *bodyTracker) unclosed() (total, open int) {
+	bt.mu.Lock()
+	defer bt.mu.Unlock()
+	for _, b := range bt.bodies {
+		if !b.closed {
+			open++
+		}
+	}
+	return len(bt.bodies), open
+}
+
+// trackBodies installs a bodyTracker as http.DefaultTransport, which the
+// driver's http.Client uses, for the rest of the test.
+func trackBodies(t *testing.T) *bodyTracker {
+	t.Helper()
+	orig := http.DefaultTransport
+	bt := &bodyTracker{next: orig}
+	http.DefaultTransport = bt
+	t.Cleanup(func() { http.DefaultTransport = orig })
+	return bt
+}
+
+func TestHttpDriver_ClosesResponseBodies(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+		call   func(d *httpDriver)
+	}{
+		{"Write ok", http.StatusOK, `{"POWER1":"ON"}`, func(d *httpDriver) { _ = d.Write(true) }},
+		{"Write http error", http.StatusInternalServerError, "boom", func(d *httpDriver) { _ = d.Write(true) }},
+		{"Set ok", http.StatusOK, `{"Dimmer":50}`, func(d *httpDriver) { _ = d.Set(50) }},
+		{"Set http error", http.StatusInternalServerError, "boom", func(d *httpDriver) { _ = d.Set(50) }},
+		{"LastState ok", http.StatusOK, `{"POWER1":"ON"}`, func(d *httpDriver) { d.LastState() }},
+		{"LastState http error", http.StatusInternalServerError, "boom", func(d *httpDriver) { d.LastState() }},
+		{"LastState invalid json", http.StatusOK, "not json", func(d *httpDriver) { d.LastState() }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fake := newFakeTasmota(t)
+			fake.respond(c.status, c.body)
+			d := newTestDriver(t, fake.address(), 1)
+			bt := trackBodies(t)
+
+			c.call(d)
+
+			total, open := bt.unclosed()
+			if total != 1 {
+				t.Fatalf("expected 1 response, got %d", total)
+			}
+			if open != 0 {
+				t.Errorf("response body was not closed")
+			}
+		})
 	}
 }
