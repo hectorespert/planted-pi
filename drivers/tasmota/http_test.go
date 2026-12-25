@@ -1,7 +1,12 @@
 package tasmota
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/reef-pi/reef-pi/hal"
@@ -191,4 +196,203 @@ func TestHttpDriver_FactoryValidateParameters(t *testing.T) {
 		t.Fatal("Expected error")
 	}
 
+}
+
+// fakeTasmota is an httptest server that records the Tasmota commands it
+// receives and answers with a canned status code and body.
+type fakeTasmota struct {
+	srv *httptest.Server
+
+	mu       sync.Mutex
+	commands []string
+	status   int
+	body     string
+}
+
+func newFakeTasmota(t *testing.T) *fakeTasmota {
+	t.Helper()
+	f := &fakeTasmota{status: http.StatusOK, body: "{}"}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/cm" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		f.mu.Lock()
+		f.commands = append(f.commands, r.URL.Query().Get("cmnd"))
+		status, body := f.status, f.body
+		f.mu.Unlock()
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func (f *fakeTasmota) address() string {
+	return strings.TrimPrefix(f.srv.URL, "http://")
+}
+
+func (f *fakeTasmota) respond(status int, body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.status, f.body = status, body
+}
+
+func (f *fakeTasmota) lastCommand(t *testing.T) string {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.commands) == 0 {
+		t.Fatal("no command received")
+	}
+	return f.commands[len(f.commands)-1]
+}
+
+func newTestDriver(t *testing.T, address string, output interface{}) *httpDriver {
+	t.Helper()
+	d, err := HttpDriverFactory().NewDriver(map[string]interface{}{
+		"Address": address,
+		"Output":  output,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d.(*httpDriver)
+}
+
+func TestHttpDriver_WriteSendsPowerCommand(t *testing.T) {
+	fake := newFakeTasmota(t)
+	d := newTestDriver(t, fake.address(), 2)
+
+	cases := []struct {
+		value bool
+		want  string
+	}{
+		{true, "Power2 true"},
+		{false, "Power2 false"},
+	}
+	for _, c := range cases {
+		if err := d.Write(c.value); err != nil {
+			t.Fatalf("Write(%t): %v", c.value, err)
+		}
+		if got := fake.lastCommand(t); got != c.want {
+			t.Errorf("Write(%t) sent %q, want %q", c.value, got, c.want)
+		}
+	}
+}
+
+func TestHttpDriver_WriteReportsHTTPError(t *testing.T) {
+	fake := newFakeTasmota(t)
+	fake.respond(http.StatusInternalServerError, "boom")
+	d := newTestDriver(t, fake.address(), 1)
+
+	err := d.Write(true)
+	if err == nil {
+		t.Fatal("expected an error for HTTP 500")
+	}
+	if !strings.Contains(err.Error(), "500") || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("error should carry status and body, got: %v", err)
+	}
+}
+
+func TestHttpDriver_SetSendsDimmerCommand(t *testing.T) {
+	fake := newFakeTasmota(t)
+	d := newTestDriver(t, fake.address(), 0)
+
+	cases := []struct {
+		value float64
+		want  string
+	}{
+		{0, "Dimmer 0"},
+		{42.4, "Dimmer 42"},
+		{100, "Dimmer 100"},
+	}
+	for _, c := range cases {
+		if err := d.Set(c.value); err != nil {
+			t.Fatalf("Set(%v): %v", c.value, err)
+		}
+		if got := fake.lastCommand(t); got != c.want {
+			t.Errorf("Set(%v) sent %q, want %q", c.value, got, c.want)
+		}
+	}
+}
+
+func TestHttpDriver_SetReportsHTTPError(t *testing.T) {
+	fake := newFakeTasmota(t)
+	fake.respond(http.StatusUnauthorized, "denied")
+	d := newTestDriver(t, fake.address(), 0)
+
+	err := d.Set(50)
+	if err == nil {
+		t.Fatal("expected an error for HTTP 401")
+	}
+	if !strings.Contains(err.Error(), "401") || !strings.Contains(err.Error(), "denied") {
+		t.Errorf("error should carry status and body, got: %v", err)
+	}
+}
+
+func TestHttpDriver_LastState(t *testing.T) {
+	cases := []struct {
+		name   string
+		output int
+		status int
+		body   string
+		want   bool
+	}{
+		{"indexed on", 2, http.StatusOK, `{"POWER2":"ON"}`, true},
+		{"indexed off", 2, http.StatusOK, `{"POWER2":"OFF"}`, false},
+		{"single relay on", 1, http.StatusOK, `{"POWER":"ON"}`, true},
+		{"single relay off", 1, http.StatusOK, `{"POWER":"OFF"}`, false},
+		{"other relay on", 2, http.StatusOK, `{"POWER1":"ON"}`, false},
+		{"http error", 1, http.StatusInternalServerError, `{"POWER":"ON"}`, false},
+		{"invalid json", 1, http.StatusOK, `not json`, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fake := newFakeTasmota(t)
+			fake.respond(c.status, c.body)
+			d := newTestDriver(t, fake.address(), c.output)
+
+			if got := d.LastState(); got != c.want {
+				t.Errorf("LastState() = %t, want %t", got, c.want)
+			}
+			wantCmd := fmt.Sprintf("Power%d", c.output)
+			if got := fake.lastCommand(t); got != wantCmd {
+				t.Errorf("LastState sent %q, want %q", got, wantCmd)
+			}
+		})
+	}
+}
+
+func TestHttpDriver_UnreachableDevice(t *testing.T) {
+	fake := newFakeTasmota(t)
+	address := fake.address()
+	fake.srv.Close()
+	d := newTestDriver(t, address, 1)
+
+	if err := d.Write(true); err == nil {
+		t.Error("Write: expected an error for an unreachable device")
+	}
+	if err := d.Set(10); err == nil {
+		t.Error("Set: expected an error for an unreachable device")
+	}
+	if d.LastState() {
+		t.Error("LastState: expected false for an unreachable device")
+	}
+}
+
+func TestHttpDriver_PinsExposeSameDriver(t *testing.T) {
+	d := newTestDriver(t, "127.0.0.1:1", 1)
+
+	for _, capability := range []hal.Capability{hal.DigitalOutput, hal.PWM} {
+		pins, err := d.Pins(capability)
+		if err != nil {
+			t.Fatalf("Pins(%s): %v", capability, err)
+		}
+		if len(pins) != 1 {
+			t.Fatalf("Pins(%s) returned %d pins, want 1", capability, len(pins))
+		}
+	}
+	if _, err := d.Pins(hal.AnalogInput); err == nil {
+		t.Error("Pins(AnalogInput): expected an unsupported capability error")
+	}
 }
