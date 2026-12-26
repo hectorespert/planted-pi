@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reef-pi/reef-pi/controller/liveness"
 	"github.com/reef-pi/reef-pi/controller/settings"
 	"github.com/reef-pi/reef-pi/controller/storage"
 )
@@ -51,37 +50,6 @@ func TestHealthCheckerStartsWithRealSample(t *testing.T) {
 	if len(stats.Current) != 1 || stats.Current[0].(HealthMetric).UsedMemory <= 0 {
 		t.Fatalf("expected a measured startup sample, got %v", stats.Current)
 	}
-}
-
-func TestHealthCheckerBeatsLiveness(t *testing.T) {
-	store, err := storage.TestDB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	watched := func() bool {
-		for _, id := range liveness.Default.Loops() {
-			if id == healthLoopID {
-				return true
-			}
-		}
-		return false
-	}
-	waitUntil := func(want bool) {
-		t.Helper()
-		deadline := time.Now().Add(2 * time.Second)
-		for watched() != want {
-			if time.Now().After(deadline) {
-				t.Fatalf("expected health checker watched=%v", want)
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
-	}
-	checker := NewHealthChecker("reef-pi", time.Hour, settings.HealthCheckNotify{}, TestTelemetry(store), store)
-	go checker.Start()
-	waitUntil(true)
-	checker.Stop()
-	waitUntil(false)
 }
 
 func TestHealthCheckerGetStats(t *testing.T) {

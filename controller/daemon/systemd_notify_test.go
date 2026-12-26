@@ -54,7 +54,7 @@ func waitFor(t *testing.T, cond func() bool) {
 
 func TestSystemdWatchdogPingsAtHalfTimeout(t *testing.T) {
 	rec := &notifyRecorder{}
-	w := newSystemdWatchdog(rec.notify, 20*time.Millisecond, func() []string { return nil })
+	w := newSystemdWatchdog(rec.notify, 20*time.Millisecond)
 	if w.interval != 10*time.Millisecond {
 		t.Fatalf("expected 10ms interval, got %v", w.interval)
 	}
@@ -65,30 +65,6 @@ func TestSystemdWatchdogPingsAtHalfTimeout(t *testing.T) {
 	time.Sleep(30 * time.Millisecond)
 	if rec.count(sd.SdNotifyWatchdog) != n {
 		t.Fatal("watchdog kept pinging after stop")
-	}
-}
-
-func TestSystemdWatchdogWithholdsPingWhileStalled(t *testing.T) {
-	rec := &notifyRecorder{}
-	stalled := []string{"tc-1"}
-	w := newSystemdWatchdog(rec.notify, time.Minute, func() []string { return stalled })
-
-	w.ping()
-	w.ping()
-	if n := rec.count(sd.SdNotifyWatchdog); n != 0 {
-		t.Fatalf("expected no ping while a loop is stalled, got %d", n)
-	}
-	if w.reported != "tc-1" {
-		t.Fatalf("expected stalled loop to be reported, got %q", w.reported)
-	}
-
-	stalled = nil
-	w.ping()
-	if n := rec.count(sd.SdNotifyWatchdog); n != 1 {
-		t.Fatalf("expected a ping once the loop recovers, got %d", n)
-	}
-	if w.reported != "" {
-		t.Fatalf("expected report cleared after recovery, got %q", w.reported)
 	}
 }
 

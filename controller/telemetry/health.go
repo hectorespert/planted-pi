@@ -16,16 +16,12 @@ import (
 	"github.com/shirou/gopsutil/v4/load"
 	"github.com/shirou/gopsutil/v4/mem"
 
-	"github.com/reef-pi/reef-pi/controller/liveness"
 	"github.com/reef-pi/reef-pi/controller/settings"
 	"github.com/reef-pi/reef-pi/controller/storage"
 	"github.com/reef-pi/reef-pi/controller/utils"
 )
 
 const HealthStatsKey = "health_stats"
-
-// healthLoopID names the health checker in the liveness registry.
-const healthLoopID = "health-check"
 
 type HealthChecker interface {
 	Check()
@@ -251,16 +247,12 @@ func (h *hc) Start() {
 		}
 	}
 	log.Println("Starting health checker")
-	loop := liveness.Watch(healthLoopID, h.interval)
-	defer loop.Stop()
 	h.Check()
-	loop.Beat()
 	ticker := time.NewTicker(h.interval)
 	for {
 		select {
 		case <-ticker.C:
 			h.Check()
-			loop.Beat()
 		case <-h.stopCh:
 			ticker.Stop()
 			return

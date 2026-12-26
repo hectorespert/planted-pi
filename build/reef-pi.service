@@ -11,8 +11,8 @@ ExecStart=/usr/bin/reef-pi daemon -config /etc/reef-pi/config.yaml
 WorkingDirectory=/var/lib/reef-pi
 # Loading subsystems can be slow on a Pi Zero.
 TimeoutStartSec=5min
-# reef-pi pings the watchdog only while its control loops make progress.
-# Without a ping for this long, systemd aborts reef-pi and restarts it.
+# reef-pi pings the watchdog every 30s while it runs. Without a ping for
+# this long, systemd aborts reef-pi and restarts it.
 WatchdogSec=60
 Restart=always
 RestartSec=90

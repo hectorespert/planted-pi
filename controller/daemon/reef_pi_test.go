@@ -132,7 +132,6 @@ func TestReefPi(t *testing.T) {
 	r.notify = rec.notify
 	r.watchdogTimeout = func() (time.Duration, error) { return 20 * time.Millisecond, nil }
 	r.NotifyReady()
-	// Every running loop beats, so the watchdog keeps pinging.
 	waitFor(t, func() bool { return rec.count(sd.SdNotifyWatchdog) >= 2 })
 	if _, err := r.Subsystem("timers"); err != nil {
 		t.Error(err)

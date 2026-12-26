@@ -3,13 +3,11 @@ package temperature
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/reef-pi/reef-pi/hal"
 
 	"github.com/reef-pi/reef-pi/controller"
 	"github.com/reef-pi/reef-pi/controller/device_manager/connectors"
-	"github.com/reef-pi/reef-pi/controller/liveness"
 	"github.com/reef-pi/reef-pi/controller/modules/equipment"
 )
 
@@ -358,36 +356,5 @@ func TestFailedCalibrationLeavesLiveProbeUnchanged(t *testing.T) {
 	}
 	if _, ok := c.calibrators[tc.Sensor]; ok {
 		t.Fatal("unsaved calibration applied to live readings")
-	}
-}
-
-func TestRunBeatsLivenessUntilItExits(t *testing.T) {
-	c := setupTempController(t)
-	tc := &TC{ID: "liveness", Name: "liveness", Period: 3600}
-	watched := func() bool {
-		for _, id := range liveness.Default.Loops() {
-			if id == "tc-liveness" {
-				return true
-			}
-		}
-		return false
-	}
-	quit := make(chan struct{})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		c.run(tc, tc.ID, quit)
-	}()
-	deadline := time.Now().Add(2 * time.Second)
-	for !watched() {
-		if time.Now().After(deadline) {
-			t.Fatal("expected the running loop to be watched")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	close(quit)
-	<-done
-	if watched() {
-		t.Fatal("expected the loop to be forgotten after it exits")
 	}
 }

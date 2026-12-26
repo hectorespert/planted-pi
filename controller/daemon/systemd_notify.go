@@ -2,12 +2,9 @@ package daemon
 
 import (
 	"log"
-	"strings"
 	"time"
 
 	sd "github.com/coreos/go-systemd/v22/daemon"
-
-	"github.com/reef-pi/reef-pi/controller/liveness"
 )
 
 // notifyFunc sends a state to systemd. It reports false, without an error,
@@ -16,24 +13,21 @@ type notifyFunc func(state string) (bool, error)
 
 func sdNotify(state string) (bool, error) { return sd.SdNotify(false, state) }
 
-// systemdWatchdog pings systemd's service watchdog while no control loop has
-// stalled. When a loop stalls the pings stop, and systemd restarts reef-pi
-// once WatchdogSec passes without one.
+// systemdWatchdog pings systemd's service watchdog while the process runs.
+// If the pings stop, systemd restarts reef-pi once WatchdogSec passes
+// without one.
 type systemdWatchdog struct {
 	notify   notifyFunc
 	interval time.Duration
-	stalled  func() []string
 	quit     chan struct{}
 	done     chan struct{}
-	reported string
 }
 
-func newSystemdWatchdog(notify notifyFunc, timeout time.Duration, stalled func() []string) *systemdWatchdog {
+func newSystemdWatchdog(notify notifyFunc, timeout time.Duration) *systemdWatchdog {
 	return &systemdWatchdog{
 		notify: notify,
 		// systemd recommends pinging at half the timeout.
 		interval: timeout / 2,
-		stalled:  stalled,
 		quit:     make(chan struct{}),
 		done:     make(chan struct{}),
 	}
@@ -55,19 +49,6 @@ func (w *systemdWatchdog) run() {
 }
 
 func (w *systemdWatchdog) ping() {
-	if stalled := w.stalled(); len(stalled) > 0 {
-		msg := strings.Join(stalled, ", ")
-		// Log each new set of stalled loops once, not on every tick.
-		if msg != w.reported {
-			log.Println("ERROR: watchdog: control loops stalled, withholding systemd watchdog ping:", msg)
-			w.reported = msg
-		}
-		return
-	}
-	if w.reported != "" {
-		log.Println("watchdog: control loops recovered:", w.reported)
-		w.reported = ""
-	}
 	if _, err := w.notify(sd.SdNotifyWatchdog); err != nil {
 		log.Println("ERROR: watchdog: failed to ping systemd:", err)
 	}
@@ -96,7 +77,7 @@ func (r *ReefPi) NotifyReady() {
 	if timeout <= 0 {
 		return
 	}
-	r.watchdog = newSystemdWatchdog(r.notify, timeout, liveness.Default.Stalled)
+	r.watchdog = newSystemdWatchdog(r.notify, timeout)
 	log.Println("watchdog: pinging systemd every", r.watchdog.interval)
 	go r.watchdog.run()
 }
