@@ -5,6 +5,7 @@ import { showUpdateSuccessful } from 'utils/alert'
 import i18n from 'utils/i18n'
 import Button from '../design-system/ui_kits/reef-pi-app/primitives/Button'
 import { Field as FormField, Input } from '../design-system/ui_kits/reef-pi-app/primitives/Form'
+import APITokens from './api_tokens'
 
 export class auth extends React.Component {
   constructor (props) {
@@ -86,6 +87,7 @@ export class auth extends React.Component {
             {i18n.t('update')}
           </Button>
         </div>
+        <APITokens />
       </div>
     )
   }

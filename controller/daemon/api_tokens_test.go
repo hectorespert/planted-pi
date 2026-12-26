@@ -1,0 +1,98 @@
+package daemon
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestAPITokenFlowThroughServerHandler(t *testing.T) {
+	r := newHTTPCompositionTestReefPi(t)
+	handler := r.serverHandler()
+
+	send := func(method, path, body string, header map[string]string, cookies []*http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		return rr
+	}
+
+	signIn := send("POST", "/auth/signin", `{"user":"reef-pi","password":"reef-pi"}`, nil, nil)
+	if signIn.Code != http.StatusOK {
+		t.Fatalf("sign in failed: %d", signIn.Code)
+	}
+	session := signIn.Result().Cookies()
+
+	created := send("POST", "/api/tokens", `{"name":"ha"}`, nil, session)
+	if created.Code != http.StatusOK {
+		t.Fatalf("expected a session to create a token, got %d: %s", created.Code, created.Body.String())
+	}
+	var token struct {
+		ID    string `json:"id"`
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &token); err != nil {
+		t.Fatal(err)
+	}
+	bearer := map[string]string{"Authorization": "Bearer " + token.Token}
+
+	me := send("GET", "/api/me", "", bearer, nil)
+	if me.Code != http.StatusOK {
+		t.Fatalf("expected the token to reach the API, got %d", me.Code)
+	}
+	if me.Header().Get("Set-Cookie") != "" {
+		t.Fatal("a token request must not get a session cookie")
+	}
+	if rr := send("GET", "/api/me", "", nil, nil); rr.Code != http.StatusUnauthorized {
+		t.Fatalf("expected no credentials to be refused, got %d", rr.Code)
+	}
+
+	// A token cannot manage tokens or change the password.
+	for _, c := range []struct{ method, path, body string }{
+		{"GET", "/api/tokens", ""},
+		{"POST", "/api/tokens", `{"name":"more"}`},
+		{"DELETE", "/api/tokens/" + token.ID, ""},
+		{"POST", "/api/credentials", `{"user":"x","password":"y"}`},
+	} {
+		if rr := send(c.method, c.path, c.body, bearer, nil); rr.Code != http.StatusForbidden {
+			t.Fatalf("expected %s %s with a token to be forbidden, got %d", c.method, c.path, rr.Code)
+		}
+	}
+
+	if rr := send("DELETE", "/api/tokens/"+token.ID, "", nil, session); rr.Code != http.StatusOK {
+		t.Fatalf("expected a session to revoke the token, got %d", rr.Code)
+	}
+	if rr := send("GET", "/api/me", "", bearer, nil); rr.Code != http.StatusUnauthorized {
+		t.Fatalf("expected a revoked token to be refused, got %d", rr.Code)
+	}
+}
+
+func TestCORSPreflightIsAnsweredBeforeAuthentication(t *testing.T) {
+	r := newHTTPCompositionTestReefPi(t)
+	r.settings.CORS = true
+	handler := r.serverHandler()
+
+	req := httptest.NewRequest("OPTIONS", "/api/equipment", nil)
+	req.Header.Set("Origin", "http://dashboard.local")
+	req.Header.Set("Access-Control-Request-Method", "GET")
+	req.Header.Set("Access-Control-Request-Headers", "authorization")
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusNoContent {
+		t.Fatalf("expected the preflight to get %d, got %d", http.StatusNoContent, rr.Code)
+	}
+	if got := rr.Header().Get("Access-Control-Allow-Headers"); !bytes.Contains([]byte(got), []byte("Authorization")) {
+		t.Fatalf("expected Authorization to be allowed explicitly, got %q", got)
+	}
+
+	// A plain request without credentials is still refused.
+	assertHTTPStatus(t, handler, "GET", "/api/equipment", nil, http.StatusUnauthorized)
+}

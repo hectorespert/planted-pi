@@ -205,6 +205,24 @@ configuration:admin:version,Versie
 configuration:authentication:credentials,Aanmeldingsgegevens
 configuration:authentication:error_pass,Geef een passwoord in
 configuration:authentication:error_user,Geef een gebruikersnaam in
+configuration:authentication:tokens,
+configuration:authentication:tokens_copied,
+configuration:authentication:tokens_copy,
+configuration:authentication:tokens_create,
+configuration:authentication:tokens_created_at,
+configuration:authentication:tokens_created_title,
+configuration:authentication:tokens_created_warn,
+configuration:authentication:tokens_done,
+configuration:authentication:tokens_empty,
+configuration:authentication:tokens_error_name,
+configuration:authentication:tokens_help,
+configuration:authentication:tokens_last_used,
+configuration:authentication:tokens_name,
+configuration:authentication:tokens_never_used,
+configuration:authentication:tokens_revoke,
+configuration:authentication:tokens_revoke_title,
+configuration:authentication:tokens_revoke_warn,
+configuration:authentication:tokens_value,
 configuration:changes_saved,Wijzigingen opgeslagen
 configuration:connectors:title_delete,
 configuration:connectors:warn_delete,

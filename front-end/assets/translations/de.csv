@@ -205,6 +205,24 @@ configuration:admin:version,Version
 configuration:authentication:credentials,Benutzer
 configuration:authentication:error_pass,falsches Passwort
 configuration:authentication:error_user,falscher Benutzername
+configuration:authentication:tokens,
+configuration:authentication:tokens_copied,
+configuration:authentication:tokens_copy,
+configuration:authentication:tokens_create,
+configuration:authentication:tokens_created_at,
+configuration:authentication:tokens_created_title,
+configuration:authentication:tokens_created_warn,
+configuration:authentication:tokens_done,
+configuration:authentication:tokens_empty,
+configuration:authentication:tokens_error_name,
+configuration:authentication:tokens_help,
+configuration:authentication:tokens_last_used,
+configuration:authentication:tokens_name,
+configuration:authentication:tokens_never_used,
+configuration:authentication:tokens_revoke,
+configuration:authentication:tokens_revoke_title,
+configuration:authentication:tokens_revoke_warn,
+configuration:authentication:tokens_value,
 configuration:changes_saved,Änderungen gespeichert
 configuration:connectors:title_delete,{{name}} löschen?
 configuration:connectors:warn_delete,Wollen Sie den Anschluss {{name}} wirklich löschen?

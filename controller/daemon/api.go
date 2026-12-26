@@ -80,7 +80,7 @@ func (r *ReefPi) UnAuthenticatedAPI(router chi.Router) {
 	router.Get("/auth/signout", r.a.SignOut)
 }
 
-// Authenticated API using the BasicAuth middleware
+// AuthenticatedAPI registers the routes that need a session or an API token.
 func (r *ReefPi) AuthenticatedAPI(router chi.Router) {
 	// Generated strict handler — handles all OpenAPI-migrated modules.
 	cfg := api.ServerConfig{
@@ -136,7 +136,12 @@ func (r *ReefPi) registerCoreAPI(router chi.Router) {
 	router.Get("/api/capabilities", r.GetCapabilities)
 	router.Get("/api/settings", r.GetSettings)
 	router.Post("/api/settings", r.UpdateSettings)
-	router.Post("/api/credentials", r.a.UpdateCredentials)
+	// Changing the password or the API tokens needs a signed-in session:
+	// a leaked token must not be able to lock the owner out or mint more.
+	router.Post("/api/credentials", r.a.RequireSession(r.a.UpdateCredentials))
+	router.Get("/api/tokens", r.a.RequireSession(r.a.ListTokens))
+	router.Post("/api/tokens", r.a.RequireSession(r.a.CreateToken))
+	router.Delete("/api/tokens/{id}", r.a.RequireSession(r.a.DeleteToken))
 }
 
 func (r *ReefPi) registerTelemetryAPI(router chi.Router) {
@@ -210,9 +215,6 @@ func (r *ReefPi) serverHandler() http.Handler {
 		router.Use(func(next http.Handler) http.Handler {
 			return r.a.Authenticate(next.ServeHTTP)
 		})
-		if r.settings.CORS {
-			router.Use(corsMiddleware)
-		}
 		// Camera images can show the inside of a home, so they need a session
 		// like the rest of the API.
 		router.Handle("/images/*", http.StripPrefix("/images/", noDirListing(http.FileServer(http.Dir("images")))))
@@ -225,7 +227,10 @@ func (r *ReefPi) serverHandler() http.Handler {
 
 	if r.settings.CORS {
 		// Cross-origin use was turned on deliberately, so leave it alone.
-		return root
+		// CORS wraps the whole router: a browser's preflight carries no
+		// credentials and has no OPTIONS route, so it is answered here,
+		// before routing and authentication.
+		return corsMiddleware(root)
 	}
 	// Reject state-changing requests sent by other sites (CSRF). Browsers send
 	// Sec-Fetch-Site or Origin; requests from scripts and curl carry neither
@@ -277,7 +282,12 @@ func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "*")
-		w.Header().Set("Access-Control-Allow-Headers", "*")
+		// The "*" wildcard does not cover Authorization, so name it.
+		w.Header().Set("Access-Control-Allow-Headers", "*, Authorization")
+		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
