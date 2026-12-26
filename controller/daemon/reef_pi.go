@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"time"
 
+	sd "github.com/coreos/go-systemd/v22/daemon"
+
 	"github.com/reef-pi/reef-pi/controller"
 	"github.com/reef-pi/reef-pi/controller/device_manager"
 	equipmentModule "github.com/reef-pi/reef-pi/controller/modules/equipment"
@@ -31,6 +33,10 @@ type ReefPi struct {
 	equipment  *equipmentModule.Controller
 	errLog     *errorLogLimiter
 	server     *http.Server
+	// notify and watchdogTimeout talk to systemd; tests replace them.
+	notify          notifyFunc
+	watchdogTimeout func() (time.Duration, error)
+	watchdog        *systemdWatchdog
 }
 
 func New(version, database string) (*ReefPi, error) {
@@ -80,6 +86,10 @@ func newReefPi(version string, store storage.Store) (r *ReefPi, err error) {
 		a:          auth,
 		errLog:     errLog,
 		dm:         device_manager.New(s, store, tele),
+		notify:     sdNotify,
+		watchdogTimeout: func() (time.Duration, error) {
+			return sd.SdWatchdogEnabled(false)
+		},
 	}
 	if s.Capabilities.HealthCheck {
 		r.h = telemetry.NewHealthChecker(Bucket, 1*time.Minute, s.HealthCheck, tele, store)
@@ -108,6 +118,7 @@ func (r *ReefPi) Start() error {
 }
 
 func (r *ReefPi) Stop() error {
+	r.notifyStopping()
 	// Stop taking requests before subsystems and the store go away, so no
 	// handler runs against a closed database.
 	serverErr := r.shutdownAPIServer()
