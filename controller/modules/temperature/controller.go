@@ -100,10 +100,10 @@ func (c *Controller) Start() {
 		quit := make(chan struct{})
 		c.quitters[t.ID] = quit
 		c.wg.Add(1)
-		go func(tc *TC, q chan struct{}) {
+		go func(tc *TC, id string, q chan struct{}) {
 			defer c.wg.Done()
-			c.Run(tc, q)
-		}(t, quit)
+			c.run(tc, id, q)
+		}(t, t.ID, quit)
 	}
 }
 

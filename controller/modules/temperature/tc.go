@@ -9,6 +9,7 @@ import (
 	"github.com/reef-pi/reef-pi/hal"
 
 	"github.com/reef-pi/reef-pi/controller"
+	"github.com/reef-pi/reef-pi/controller/liveness"
 	"github.com/reef-pi/reef-pi/controller/telemetry"
 )
 
@@ -97,10 +98,10 @@ func (c *Controller) Create(tc *TC) error {
 		quit := make(chan struct{})
 		c.quitters[tc.ID] = quit
 		c.wg.Add(1)
-		go func(t *TC, q chan struct{}) {
+		go func(t *TC, id string, q chan struct{}) {
 			defer c.wg.Done()
-			c.Run(t, q)
-		}(tc, quit)
+			c.run(t, id, q)
+		}(tc, tc.ID, quit)
 	}
 	return nil
 }
@@ -126,10 +127,10 @@ func (c *Controller) Update(id string, tc *TC) error {
 		quit := make(chan struct{})
 		c.quitters[tc.ID] = quit
 		c.wg.Add(1)
-		go func(t *TC, q chan struct{}) {
+		go func(t *TC, id string, q chan struct{}) {
 			defer c.wg.Done()
-			c.Run(t, q)
-		}(tc, quit)
+			c.run(t, id, q)
+		}(tc, tc.ID, quit)
 	}
 	return nil
 }
@@ -195,13 +196,22 @@ func (c *Controller) IsEquipmentInUse(id string) (bool, error) {
 }
 
 func (c *Controller) Run(t *TC, quit chan struct{}) error {
+	return c.run(t, t.ID, quit)
+}
+
+// run takes the id separately so a loop started in a goroutine never reads
+// t.ID while Update rewrites it.
+func (c *Controller) run(t *TC, id string, quit chan struct{}) error {
 	t.CreateFeed(c.c.Telemetry())
 	if t.Period <= 0 {
 		log.Printf("ERROR: temperature subsystem. Invalid period set for sensor:%s. Expected positive, found:%d\n", t.Name, t.Period)
 		return nil
 	}
 	t.loadHomeostasis(c.c)
-	ticker := time.NewTicker(t.Period * time.Second)
+	period := t.Period * time.Second
+	loop := liveness.Watch("tc-"+id, period)
+	defer loop.Stop()
+	ticker := time.NewTicker(period)
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("ERROR: temperature subsystem. Panic in Run goroutine for sensor:%s: %v\n", t.Name, r)
@@ -213,6 +223,7 @@ func (c *Controller) Run(t *TC, quit chan struct{}) error {
 		select {
 		case <-ticker.C:
 			reading, err := c.Check(t)
+			loop.Beat()
 			if t.OneShot {
 				if err != nil {
 					return err
