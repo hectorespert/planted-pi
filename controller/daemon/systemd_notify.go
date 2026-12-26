@@ -82,17 +82,17 @@ func (r *ReefPi) NotifyReady() {
 	go r.watchdog.run()
 }
 
-// notifyStopping tells systemd that reef-pi is shutting down and stops the
-// watchdog pings.
+// notifyStopping stops the watchdog pings and tells systemd that reef-pi is
+// shutting down. The pings stop first, so none follows STOPPING=1.
 func (r *ReefPi) notifyStopping() {
+	if r.watchdog != nil {
+		r.watchdog.stop()
+		r.watchdog = nil
+	}
 	if r.notify == nil {
 		return
 	}
 	if _, err := r.notify(sd.SdNotifyStopping); err != nil {
 		log.Println("ERROR: failed to notify systemd of shutdown:", err)
-	}
-	if r.watchdog != nil {
-		r.watchdog.stop()
-		r.watchdog = nil
 	}
 }
