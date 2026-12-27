@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/reef-pi/reef-pi/controller/storage"
 )
@@ -29,7 +30,7 @@ const (
 	lastUsedPersistInterval = time.Hour
 )
 
-var ErrInvalidTokenName = fmt.Errorf("token name must be 1 to %d characters", maxTokenNameLen)
+var ErrInvalidTokenName = fmt.Errorf("token name must be 1 to %d characters, with no control characters", maxTokenNameLen)
 
 // APIToken is a stored API token. Only the SHA-256 of the token is kept:
 // the token itself is shown once, when it is created.
@@ -121,7 +122,8 @@ func generateToken() (string, error) {
 // returned token is the only copy: the database keeps only its hash.
 func (m *tokenManager) Create(name string) (NewAPIToken, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || len([]rune(name)) > maxTokenNameLen {
+	if name == "" || len([]rune(name)) > maxTokenNameLen || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		// Names are written to the log, so a newline could forge lines.
 		return NewAPIToken{}, ErrInvalidTokenName
 	}
 	plaintext, err := generateToken()

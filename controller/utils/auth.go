@@ -22,8 +22,9 @@ type Auth interface {
 	UpdateCredentials(http.ResponseWriter, *http.Request)
 	Me(http.ResponseWriter, *http.Request)
 	Authenticate(http.HandlerFunc) http.HandlerFunc
-	// RequireSession refuses requests that were authenticated with an API
-	// token, so only a signed-in session can reach the wrapped handler.
+	// RequireSession lets a request through only if Authenticate accepted
+	// it with a signed-in session: API tokens, and requests that never went
+	// through Authenticate, are refused.
 	RequireSession(http.HandlerFunc) http.HandlerFunc
 	ListTokens(http.ResponseWriter, *http.Request)
 	CreateToken(http.ResponseWriter, *http.Request)
@@ -135,15 +136,20 @@ func loadOrCreateSessionKeys(store storage.Store, b string) (sessionKeys, error)
 	return keys, nil
 }
 
-// bearerToken returns the token of an "Authorization: Bearer <token>"
-// header. Other schemes, such as the Basic credentials a reverse proxy may
-// pass along, are not ours: they report ok=false and the session decides.
+// bearerToken returns the reef-pi API token of an "Authorization: Bearer
+// reefpi_..." header. Anything else is not ours: Basic credentials or a
+// Bearer JWT that a reverse proxy (such as oauth2-proxy) passes along report
+// ok=false, and the session decides.
 func bearerToken(req *http.Request) (string, bool) {
 	scheme, token, found := strings.Cut(req.Header.Get("Authorization"), " ")
 	if !found || !strings.EqualFold(scheme, "Bearer") {
 		return "", false
 	}
-	return strings.TrimSpace(token), true
+	token = strings.TrimSpace(token)
+	if !strings.HasPrefix(token, apiTokenPrefix) {
+		return "", false
+	}
+	return token, true
 }
 
 func (a *auth) Authenticate(fn http.HandlerFunc) http.HandlerFunc {
@@ -157,7 +163,7 @@ func (a *auth) Authenticate(fn http.HandlerFunc) http.HandlerFunc {
 				http.Error(w, "Unauthorized.", 401)
 				return
 			}
-			log.Printf("API Request:'%6s %s' from: %s auth=token:%s\n", req.Method, req.URL.String(), req.RemoteAddr, t.Name)
+			log.Printf("API Request:'%6s %s' from: %s auth=token:%q\n", req.Method, req.URL.String(), req.RemoteAddr, t.Name)
 			fn(w, withAuthMethod(req, authMethodToken))
 			return
 		}
@@ -180,7 +186,7 @@ func (a *auth) Authenticate(fn http.HandlerFunc) http.HandlerFunc {
 
 func (a *auth) RequireSession(fn http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
-		if m, _ := req.Context().Value(authMethodKey{}).(authMethod); m == authMethodToken {
+		if m, _ := req.Context().Value(authMethodKey{}).(authMethod); m != authMethodSession {
 			ErrorResponse(http.StatusForbidden, "This action needs a signed-in session, not an API token.", w)
 			return
 		}
@@ -214,7 +220,7 @@ func (a *auth) CreateToken(w http.ResponseWriter, req *http.Request) {
 		ErrorResponse(http.StatusInternalServerError, "Failed to create api token. Error: "+err.Error(), w)
 		return
 	}
-	log.Println("API token created:", created.Name, "by", req.RemoteAddr)
+	log.Printf("API token created: %q by %s\n", created.Name, req.RemoteAddr)
 	JSONResponse(created, w, req)
 }
 

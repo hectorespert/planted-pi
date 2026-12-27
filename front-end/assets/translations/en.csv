@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,Importing database…
 configuration:admin:db_import_pending_button,Importing…
 configuration:admin:db_import_success,Database import requested
 configuration:admin:db_import_title,Replace current database?
+configuration:admin:db_import_tokens_warn,"Credentials and API tokens are restored as they were in the backup, including tokens revoked since."
 configuration:admin:install,Install
 configuration:admin:poweroff,Power off
 configuration:admin:poweroff_description,Shut down the host. Physical access may be required to start it again.

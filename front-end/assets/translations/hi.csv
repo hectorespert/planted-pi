@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,डेटाबेस इम्पोर�
 configuration:admin:db_import_pending_button,इम्पोर्ट हो रहा है…
 configuration:admin:db_import_success,डेटाबेस इम्पोर्ट अनुरोध किया गया
 configuration:admin:db_import_title,वर्तमान डेटाबेस बदलें?
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,इंस्टॉल करें
 configuration:admin:poweroff,
 configuration:admin:poweroff_description,होस्ट को शट डाउन करें। इसे फिर से शुरू करने के लिए भौतिक पहुंच की आवश्यकता हो सकती है।

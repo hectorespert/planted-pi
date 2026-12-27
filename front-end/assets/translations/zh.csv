@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,正在导入数据库…
 configuration:admin:db_import_pending_button,正在导入…
 configuration:admin:db_import_success,已请求导入数据库
 configuration:admin:db_import_title,替换当前数据库？
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,安装
 configuration:admin:poweroff,关机
 configuration:admin:poweroff_description,关闭主机。重新启动可能需要物理访问权限。

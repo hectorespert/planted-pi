@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,Importation de la base de données…
 configuration:admin:db_import_pending_button,Importation…
 configuration:admin:db_import_success,Importation de la base de données demandée
 configuration:admin:db_import_title,Remplacer la base de données actuelle ?
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,Installer
 configuration:admin:poweroff,Arrêt
 configuration:admin:poweroff_description,Éteindre l'hôte. Un accès physique peut être nécessaire pour le redémarrer.

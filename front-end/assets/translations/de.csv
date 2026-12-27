@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,Datenbank wird importiert…
 configuration:admin:db_import_pending_button,Importiere…
 configuration:admin:db_import_success,Datenbankimport angefordert
 configuration:admin:db_import_title,Aktuelle Datenbank ersetzen?
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,Installieren
 configuration:admin:poweroff,Ausschalten
 configuration:admin:poweroff_description,Schalten Sie den Host herunter. Für den Neustart ist möglicherweise physischer Zugriff erforderlich.

@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,Database wordt geïmporteerd…
 configuration:admin:db_import_pending_button,Importeren…
 configuration:admin:db_import_success,Database-import aangevraagd
 configuration:admin:db_import_title,Huidige database vervangen?
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,Installeren
 configuration:admin:poweroff,Uitschakelen
 configuration:admin:poweroff_description,Schakel de host uit. Fysieke toegang kan vereist zijn om deze opnieuw te starten.

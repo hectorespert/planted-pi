@@ -136,12 +136,37 @@ func (r *ReefPi) registerCoreAPI(router chi.Router) {
 	router.Get("/api/capabilities", r.GetCapabilities)
 	router.Get("/api/settings", r.GetSettings)
 	router.Post("/api/settings", r.UpdateSettings)
-	// Changing the password or the API tokens needs a signed-in session:
-	// a leaked token must not be able to lock the owner out or mint more.
-	router.Post("/api/credentials", r.a.RequireSession(r.a.UpdateCredentials))
-	router.Get("/api/tokens", r.a.RequireSession(r.a.ListTokens))
-	router.Post("/api/tokens", r.a.RequireSession(r.a.CreateToken))
-	router.Delete("/api/tokens/{id}", r.a.RequireSession(r.a.DeleteToken))
+	// These are session-only, see sessionOnlyRoute.
+	router.Post("/api/credentials", r.a.UpdateCredentials)
+	router.Get("/api/tokens", r.a.ListTokens)
+	router.Post("/api/tokens", r.a.CreateToken)
+	router.Delete("/api/tokens/{id}", r.a.DeleteToken)
+}
+
+// authMiddleware lets a request through with a session or an API token,
+// and only with a session on the routes sessionOnlyRoute names.
+func (r *ReefPi) authMiddleware(next http.Handler) http.Handler {
+	sessionOnly := r.a.RequireSession(next.ServeHTTP)
+	return r.a.Authenticate(func(w http.ResponseWriter, req *http.Request) {
+		if sessionOnlyRoute(req) {
+			sessionOnly(w, req)
+			return
+		}
+		next.ServeHTTP(w, req)
+	})
+}
+
+// sessionOnlyRoute reports whether a route needs a signed-in session and
+// refuses API tokens. A leaked token must not be able to lock the owner out
+// or turn itself into a session:
+//   - credentials and tokens: changing the password or minting more tokens;
+//   - the database export holds the cookie signing keys, so it would let a
+//     token forge a session; the import replaces credentials and tokens.
+func sessionOnlyRoute(req *http.Request) bool {
+	path := req.URL.Path
+	return path == "/api/credentials" ||
+		path == "/api/tokens" || strings.HasPrefix(path, "/api/tokens/") ||
+		path == "/api/admin/reef-pi.db"
 }
 
 func (r *ReefPi) registerTelemetryAPI(router chi.Router) {
@@ -212,9 +237,7 @@ func (r *ReefPi) serverHandler() http.Handler {
 	r.UnAuthenticatedAPI(root)
 
 	root.Group(func(router chi.Router) {
-		router.Use(func(next http.Handler) http.Handler {
-			return r.a.Authenticate(next.ServeHTTP)
-		})
+		router.Use(r.authMiddleware)
 		// Camera images can show the inside of a home, so they need a session
 		// like the rest of the API.
 		router.Handle("/images/*", http.StripPrefix("/images/", noDirListing(http.FileServer(http.Dir("images")))))
@@ -227,9 +250,9 @@ func (r *ReefPi) serverHandler() http.Handler {
 
 	if r.settings.CORS {
 		// Cross-origin use was turned on deliberately, so leave it alone.
-		// CORS wraps the whole router: a browser's preflight carries no
-		// credentials and has no OPTIONS route, so it is answered here,
-		// before routing and authentication.
+		// CORS wraps the router: a browser's preflight carries no
+		// credentials and has no OPTIONS route, so it is answered before
+		// routing and authentication. It only covers the API, see corsMiddleware.
 		return corsMiddleware(root)
 	}
 	// Reject state-changing requests sent by other sites (CSRF). Browsers send
@@ -278,8 +301,15 @@ func cacheHashedAssets(next http.Handler) http.Handler {
 	})
 }
 
+// corsMiddleware opens /api/ and /images/ to other origins. /auth/ stays
+// closed: a page on another site must not be able to read sign-in results,
+// or it could guess the password from the owner's browser.
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/images/") {
+			next.ServeHTTP(w, r)
+			return
+		}
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "*")
 		// The "*" wildcard does not cover Authorization, so name it.

@@ -52,6 +52,10 @@ describe('<APITokens />', () => {
     fireEvent.change(name, { target: { value: 'a'.repeat(MAX_TOKEN_NAME_LENGTH + 1) } })
     fireEvent.click(create)
     expect(p.createToken).not.toHaveBeenCalled()
+
+    fireEvent.change(name, { target: { value: 'tab\tname' } })
+    fireEvent.click(create)
+    expect(p.createToken).not.toHaveBeenCalled()
   })
 
   it('shows a new token once, until dismissed', async () => {

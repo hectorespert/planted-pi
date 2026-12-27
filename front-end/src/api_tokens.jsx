@@ -8,6 +8,8 @@ import { Field as FormField, Input } from '../design-system/ui_kits/reef-pi-app/
 import { List, ListItem } from '../design-system/ui_kits/reef-pi-app/primitives/List'
 
 export const MAX_TOKEN_NAME_LENGTH = 64
+// The API refuses control characters in names, since names are logged.
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/
 
 const sectionStyle = { marginTop: 'var(--reefpi-space-lg)' }
 const mutedStyle = { color: 'var(--reefpi-color-text-muted)', fontSize: 'var(--reefpi-font-size-caption)' }
@@ -51,7 +53,7 @@ export class apiTokens extends React.Component {
 
   handleCreate () {
     const name = this.state.name.trim()
-    if (!name || name.length > MAX_TOKEN_NAME_LENGTH) {
+    if (!name || name.length > MAX_TOKEN_NAME_LENGTH || CONTROL_CHARACTERS.test(name)) {
       this.setState({ nameError: true })
       return
     }

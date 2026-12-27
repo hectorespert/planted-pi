@@ -97,7 +97,7 @@ func TestTokenCreateValidateListDelete(t *testing.T) {
 
 func TestTokenCreateRejectsBadNames(t *testing.T) {
 	_, m := testTokenManager(t)
-	for _, name := range []string{"", "   ", strings.Repeat("a", maxTokenNameLen+1)} {
+	for _, name := range []string{"", "   ", strings.Repeat("a", maxTokenNameLen+1), "x\nAPI Request: forged", "tab\there", "nul\x00"} {
 		if _, err := m.Create(name); err != ErrInvalidTokenName {
 			t.Fatalf("expected ErrInvalidTokenName for %q, got %v", name, err)
 		}
@@ -193,14 +193,25 @@ func TestAuthenticateWithBearerToken(t *testing.T) {
 		t.Fatalf("expected a bad token to be refused, got %d", rr.Code)
 	}
 
-	// Other schemes, such as Basic from a reverse proxy, leave it to the session.
-	req = httptest.NewRequest("GET", "/api/test", nil)
-	req.Header.Set("Authorization", "Basic cHJveHk6cHJveHk=")
-	req.Header.Set("Cookie", cookie)
-	rr = httptest.NewRecorder()
-	handler(rr, req)
-	if rr.Code != http.StatusAccepted || method != authMethodSession {
-		t.Fatalf("expected a Basic header with a session to pass as a session, got %d (method %d)", rr.Code, method)
+	// Headers that are not reef-pi tokens, such as Basic credentials or a
+	// Bearer JWT from a reverse proxy, leave it to the session.
+	for _, header := range []string{"Basic cHJveHk6cHJveHk=", "Bearer eyJhbGciOiJSUzI1NiJ9.e30.sig"} {
+		req = httptest.NewRequest("GET", "/api/test", nil)
+		req.Header.Set("Authorization", header)
+		req.Header.Set("Cookie", cookie)
+		rr = httptest.NewRecorder()
+		handler(rr, req)
+		if rr.Code != http.StatusAccepted || method != authMethodSession {
+			t.Fatalf("expected %q with a session to pass as a session, got %d (method %d)", header, rr.Code, method)
+		}
+
+		req = httptest.NewRequest("GET", "/api/test", nil)
+		req.Header.Set("Authorization", header)
+		rr = httptest.NewRecorder()
+		handler(rr, req)
+		if rr.Code != http.StatusUnauthorized {
+			t.Fatalf("expected %q without a session to be refused, got %d", header, rr.Code)
+		}
 	}
 }
 
@@ -247,6 +258,15 @@ func TestRequireSession(t *testing.T) {
 	handler(rr, req)
 	if rr.Code != http.StatusAccepted {
 		t.Fatalf("expected a session request to pass, got %d", rr.Code)
+	}
+
+	// Without Authenticate in front there is no session to trust.
+	rr = httptest.NewRecorder()
+	a.RequireSession(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})(rr, httptest.NewRequest("POST", "/api/tokens", nil))
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("expected a request that skipped Authenticate to be forbidden, got %d", rr.Code)
 	}
 }
 

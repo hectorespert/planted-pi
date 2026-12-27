@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,A importar base de dados…
 configuration:admin:db_import_pending_button,A importar…
 configuration:admin:db_import_success,Importação da base de dados solicitada
 configuration:admin:db_import_title,Substituir a base de dados atual?
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,Instalar
 configuration:admin:poweroff,Desligar
 configuration:admin:poweroff_description,Desligar o anfitrião. Pode ser necessário acesso físico para o ligar novamente.

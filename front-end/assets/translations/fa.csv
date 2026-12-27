@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,در حال وارد کردن پایگاه
 configuration:admin:db_import_pending_button,در حال وارد کردن…
 configuration:admin:db_import_success,درخواست وارد کردن پایگاه داده ثبت شد
 configuration:admin:db_import_title,پایگاه داده فعلی جایگزین شود؟
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,نصب
 configuration:admin:poweroff,پیکربندی:مدیر: خاموش
 configuration:admin:poweroff_description,میزبان را خاموش کنید. برای راه‌اندازی مجدد ممکن است به دسترسی فیزیکی نیاز باشد.

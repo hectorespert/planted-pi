@@ -165,6 +165,7 @@ configuration:admin:db_import_pending,Importazione database…
 configuration:admin:db_import_pending_button,Importazione…
 configuration:admin:db_import_success,Importazione database richiesta
 configuration:admin:db_import_title,Sostituire il database corrente?
+configuration:admin:db_import_tokens_warn,
 configuration:admin:install,Installa
 configuration:admin:poweroff,
 configuration:admin:poweroff_description,Spegni l'host. Potrebbe essere necessario l'accesso fisico per riavviarlo.
