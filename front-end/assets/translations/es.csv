@@ -204,6 +204,7 @@ configuration:admin:upgrade_success,Instalación de reef-pi solicitada
 configuration:admin:upgrade_title,¿Instalar reef-pi {{version}}?
 configuration:admin:version,Versión
 configuration:authentication:credentials,Credenciales
+configuration:authentication:credentials_tokens_warn,"Cambiar la contraseña no revoca los tokens de API. Revoca cualquier token que pueda estar comprometido."
 configuration:authentication:error_pass,Proporcione una contraseña
 configuration:authentication:error_user,Proporcione un nombre de usuario
 configuration:authentication:tokens,Tokens de API
@@ -216,7 +217,7 @@ configuration:authentication:tokens_created_warn,Solo se muestra una vez. Cópia
 configuration:authentication:tokens_done,Hecho
 configuration:authentication:tokens_empty,No hay tokens de API
 configuration:authentication:tokens_error_name,Proporcione un nombre de hasta 64 caracteres
-configuration:authentication:tokens_help,Los scripts y Home Assistant pueden llamar a la API sin iniciar sesión enviando la cabecera Authorization: Bearer <token>. Solo una sesión iniciada puede gestionar tokens o cambiar las credenciales.
+configuration:authentication:tokens_help,"Los scripts y Home Assistant pueden llamar a la API sin iniciar sesión enviando la cabecera Authorization: Bearer <token>. Solo una sesión iniciada puede gestionar tokens, cambiar las credenciales o los ajustes, o usar las acciones de Admin."
 configuration:authentication:tokens_last_used,Último uso {{date}}
 configuration:authentication:tokens_name,Nombre del token
 configuration:authentication:tokens_never_used,Nunca usado

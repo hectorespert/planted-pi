@@ -204,6 +204,7 @@ configuration:admin:upgrade_success,Instalação do reef-pi solicitada
 configuration:admin:upgrade_title,Instalar o reef-pi {{version}}?
 configuration:admin:version,Versão
 configuration:authentication:credentials,Credenciais
+configuration:authentication:credentials_tokens_warn,
 configuration:authentication:error_pass,Tens que inserir uma password
 configuration:authentication:error_user,Tens que inserir um nome de utilizador
 configuration:authentication:tokens,

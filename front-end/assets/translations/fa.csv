@@ -204,6 +204,7 @@ configuration:admin:upgrade_success,درخواست نصب reef-pi ثبت شد
 configuration:admin:upgrade_title,نصب reef-pi {{version}}؟
 configuration:admin:version,نسخه
 configuration:authentication:credentials,پیکربندی: احراز هویت: اعتبارنامه
+configuration:authentication:credentials_tokens_warn,
 configuration:authentication:error_pass,پیکربندی: احراز هویت:خطای عبور
 configuration:authentication:error_user,پیکربندی: احراز هویت :خطای کاربر
 configuration:authentication:tokens,

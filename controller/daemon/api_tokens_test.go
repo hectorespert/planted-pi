@@ -10,14 +10,18 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// dbRoutesSubsystem stands in for the system module's database export and
-// import, which the composition fixture does not load.
+// dbRoutesSubsystem stands in for the system module's admin routes, which
+// the composition fixture does not load.
 type dbRoutesSubsystem struct{ apiLoadCountingSubsystem }
 
 func (s *dbRoutesSubsystem) LoadAPI(r chi.Router) {
 	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
 	r.Get("/api/admin/reef-pi.db", ok)
 	r.Post("/api/admin/reef-pi.db", ok)
+	// Stand-ins for the generated admin routes, which need the system module.
+	for _, action := range []string{"poweroff", "reboot", "reload", "upgrade"} {
+		r.Post("/api/admin/"+action, ok)
+	}
 }
 
 func TestAPITokenFlowThroughServerHandler(t *testing.T) {
@@ -78,10 +82,23 @@ func TestAPITokenFlowThroughServerHandler(t *testing.T) {
 		// credentials and tokens: either would turn a token into a session.
 		{"GET", "/api/admin/reef-pi.db", ""},
 		{"POST", "/api/admin/reef-pi.db", ""},
+		// Admin actions and saving settings could make the controller
+		// unreachable, for example by moving its listen address.
+		{"POST", "/api/admin/poweroff", ""},
+		{"POST", "/api/admin/reboot", ""},
+		{"POST", "/api/admin/reload", ""},
+		{"POST", "/api/admin/upgrade", `{"version":"1.0"}`},
+		{"POST", "/api/settings", `{"address":"127.0.0.1:1"}`},
 	} {
 		if rr := send(c.method, c.path, c.body, bearer, nil); rr.Code != http.StatusForbidden {
 			t.Fatalf("expected %s %s with a token to be forbidden, got %d", c.method, c.path, rr.Code)
 		}
+	}
+
+	// Reading settings stays open to tokens. The fixture saves no settings,
+	// so the handler answers 404; what matters is that auth let it through.
+	if rr := send("GET", "/api/settings", "", bearer, nil); rr.Code == http.StatusUnauthorized || rr.Code == http.StatusForbidden {
+		t.Fatalf("expected a token to read settings, got %d", rr.Code)
 	}
 
 	if rr := send("GET", "/api/admin/reef-pi.db", "", nil, session); rr.Code != http.StatusOK {

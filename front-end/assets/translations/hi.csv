@@ -204,6 +204,7 @@ configuration:admin:upgrade_success,reef-pi इंस्टॉलेशन अ�
 configuration:admin:upgrade_title,क्या reef-pi {{version}} इंस्टॉल करें?
 configuration:admin:version,संस्करण
 configuration:authentication:credentials,
+configuration:authentication:credentials_tokens_warn,
 configuration:authentication:error_pass,
 configuration:authentication:error_user,
 configuration:authentication:tokens,

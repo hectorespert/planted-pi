@@ -204,6 +204,7 @@ configuration:admin:upgrade_success,已请求安装 reef-pi
 configuration:admin:upgrade_title,安装 reef-pi {{version}}？
 configuration:admin:version,版本
 configuration:authentication:credentials,认证
+configuration:authentication:credentials_tokens_warn,
 configuration:authentication:error_pass,你必须提供一个密码
 configuration:authentication:error_user,你必须提供一个用户名
 configuration:authentication:tokens,

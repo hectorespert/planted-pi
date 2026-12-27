@@ -59,6 +59,9 @@ export class auth extends React.Component {
             <b>{i18n.t('configuration:authentication:credentials')}</b>
           </label>
         </div>
+        <p style={{ color: 'var(--reefpi-color-text-muted)', fontSize: 'var(--reefpi-font-size-caption)' }}>
+          {i18n.t('configuration:authentication:credentials_tokens_warn')}
+        </p>
         <FormField
           label={i18n.t('signin:username')}
           error={this.state.usernameError ? i18n.t('configuration:authentication:error_user') : undefined}

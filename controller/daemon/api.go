@@ -157,16 +157,24 @@ func (r *ReefPi) authMiddleware(next http.Handler) http.Handler {
 }
 
 // sessionOnlyRoute reports whether a route needs a signed-in session and
-// refuses API tokens. A leaked token must not be able to lock the owner out
-// or turn itself into a session:
+// refuses API tokens. A leaked token must not be able to lock the owner out,
+// make the controller unreachable or turn itself into a session:
 //   - credentials and tokens: changing the password or minting more tokens;
-//   - the database export holds the cookie signing keys, so it would let a
-//     token forge a session; the import replaces credentials and tokens.
+//   - /api/admin/*: power off, reboot, reload and upgrade, plus the database
+//     export, which holds the cookie signing keys, and the import, which
+//     replaces credentials and tokens;
+//   - saving settings, which can move the listen address or interface.
 func sessionOnlyRoute(req *http.Request) bool {
 	path := req.URL.Path
-	return path == "/api/credentials" ||
-		path == "/api/tokens" || strings.HasPrefix(path, "/api/tokens/") ||
-		path == "/api/admin/reef-pi.db"
+	switch {
+	case path == "/api/credentials",
+		path == "/api/tokens", strings.HasPrefix(path, "/api/tokens/"),
+		strings.HasPrefix(path, "/api/admin/"):
+		return true
+	case path == "/api/settings":
+		return req.Method != http.MethodGet && req.Method != http.MethodHead
+	}
+	return false
 }
 
 func (r *ReefPi) registerTelemetryAPI(router chi.Router) {
