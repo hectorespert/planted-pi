@@ -56,7 +56,7 @@ describe('<APITokens />', () => {
 
   it('shows a new token once, until dismissed', async () => {
     const p = props({
-      createToken: jest.fn((name, onCreated) => onCreated({ id: '3', name, token: 'rpi_secret', created_at: '2026-12-26T10:00:00Z' }))
+      createToken: jest.fn((name, onCreated) => onCreated({ id: '3', name, token: 'reefpi_secret', created_at: '2026-12-26T10:00:00Z' }))
     })
     const { container } = render(<APITokens {...p} />)
     fireEvent.change(container.querySelector('#reef-pi-api-token-name'), { target: { value: ' ha ' } })
@@ -64,7 +64,7 @@ describe('<APITokens />', () => {
 
     expect(p.createToken).toHaveBeenCalledWith('ha', expect.any(Function))
     const value = await waitFor(() => container.querySelector('#reef-pi-api-token-value'))
-    expect(value.value).toBe('rpi_secret')
+    expect(value.value).toBe('reefpi_secret')
     expect(value.readOnly).toBe(true)
     expect(container.querySelector('#reef-pi-api-token-name').value).toBe('')
 
@@ -77,7 +77,7 @@ describe('<APITokens />', () => {
     const writeText = jest.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     const p = props({
-      createToken: jest.fn((name, onCreated) => onCreated({ id: '3', name, token: 'rpi_secret' }))
+      createToken: jest.fn((name, onCreated) => onCreated({ id: '3', name, token: 'reefpi_secret' }))
     })
     const { container } = render(<APITokens {...p} />)
     fireEvent.change(container.querySelector('#reef-pi-api-token-name'), { target: { value: 'ha' } })
@@ -85,7 +85,7 @@ describe('<APITokens />', () => {
     const copy = await waitFor(() => container.querySelector('.reefpi-api-token-created .reefpi-button--secondary'))
     const before = copy.textContent
     fireEvent.click(copy)
-    expect(writeText).toHaveBeenCalledWith('rpi_secret')
+    expect(writeText).toHaveBeenCalledWith('reefpi_secret')
     await waitFor(() => expect(copy.textContent).not.toBe(before))
     delete navigator.clipboard
   })

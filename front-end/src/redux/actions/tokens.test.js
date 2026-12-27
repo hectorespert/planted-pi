@@ -24,7 +24,7 @@ describe('token actions', () => {
   })
 
   it('createToken hands the token to the caller and keeps it out of the store', () => {
-    const created = { id: '2', name: 'cron', token: 'rpi_secret' }
+    const created = { id: '2', name: 'cron', token: 'reefpi_secret' }
     fetchMock.postOnce('/api/tokens', created)
     fetchMock.getOnce('/api/tokens', [{ id: '2', name: 'cron' }])
     const onCreated = jest.fn()
@@ -33,7 +33,7 @@ describe('token actions', () => {
       expect(onCreated).toHaveBeenCalledWith(created)
       expect(JSON.parse(fetchMock.callHistory.lastCall('/api/tokens', { method: 'POST' }).options.body)).toEqual({ name: 'cron' })
       expect(store.getActions()).toEqual([tokensLoaded([{ id: '2', name: 'cron' }])])
-      expect(JSON.stringify(store.getActions())).not.toContain('rpi_secret')
+      expect(JSON.stringify(store.getActions())).not.toContain('reefpi_secret')
     })
   })
 

@@ -22,7 +22,7 @@ import (
 const TokenBucket = "api_tokens"
 
 const (
-	apiTokenPrefix  = "rpi_"
+	apiTokenPrefix  = "reefpi_"
 	maxTokenNameLen = 64
 	// lastUsedPersistInterval limits how often a token's last use is
 	// written to the database, to spare the Pi's SD card.

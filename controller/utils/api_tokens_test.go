@@ -61,7 +61,7 @@ func TestTokenCreateValidateListDelete(t *testing.T) {
 	if _, ok := m.Validate(created.Token); !ok {
 		t.Fatal("expected the new token to be valid")
 	}
-	for _, bad := range []string{"", "rpi_wrong", created.Token + "x", strings.TrimPrefix(created.Token, apiTokenPrefix)} {
+	for _, bad := range []string{"", "reefpi_wrong", created.Token + "x", strings.TrimPrefix(created.Token, apiTokenPrefix)} {
 		if _, ok := m.Validate(bad); ok {
 			t.Fatalf("expected %q to be rejected", bad)
 		}
@@ -185,7 +185,7 @@ func TestAuthenticateWithBearerToken(t *testing.T) {
 	// A bad token is refused even with a valid session cookie.
 	cookie := signedInCookie(t, a)
 	req = httptest.NewRequest("GET", "/api/test", nil)
-	req.Header.Set("Authorization", "Bearer rpi_revoked")
+	req.Header.Set("Authorization", "Bearer reefpi_revoked")
 	req.Header.Set("Cookie", cookie)
 	rr = httptest.NewRecorder()
 	handler(rr, req)

@@ -18,7 +18,7 @@ test('an API token created in Configuration > Authentication reaches the API unt
   const value = page.locator('#reef-pi-api-token-value')
   await expect(value).toBeVisible()
   const token = await value.inputValue()
-  expect(token).toMatch(/^rpi_/)
+  expect(token).toMatch(/^reefpi_/)
 
   const api = await playwrightRequest.newContext({
     baseURL,
