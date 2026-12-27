@@ -23,6 +23,7 @@ func (s *dbRoutesSubsystem) LoadAPI(r chi.Router) {
 		r.Post("/api/admin/"+action, ok)
 	}
 	r.HandleFunc("/debug/pprof/", ok)
+	r.Post("/api/dev/smoke/reset", ok)
 }
 
 func TestAPITokenFlowThroughServerHandler(t *testing.T) {
@@ -95,6 +96,8 @@ func TestAPITokenFlowThroughServerHandler(t *testing.T) {
 		{"POST", "/api/telemetry/test_message", ""},
 		// pprof, when enabled, is mounted in the same authenticated group.
 		{"GET", "/debug/pprof/", ""},
+		// The dev-mode reset wipes most of the configuration.
+		{"POST", "/api/dev/smoke/reset", ""},
 	} {
 		if rr := send(c.method, c.path, c.body, bearer, nil); rr.Code != http.StatusForbidden {
 			t.Fatalf("expected %s %s with a token to be forbidden, got %d", c.method, c.path, rr.Code)
