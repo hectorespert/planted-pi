@@ -163,15 +163,19 @@ func (r *ReefPi) authMiddleware(next http.Handler) http.Handler {
 //   - /api/admin/*: power off, reboot, reload and upgrade, plus the database
 //     export, which holds the cookie signing keys, and the import, which
 //     replaces credentials and tokens;
-//   - saving settings, which can move the listen address or interface.
+//   - saving settings, which can move the listen address or interface;
+//   - saving telemetry or sending its test message: the stored email, MQTT
+//     and Adafruit IO secrets are kept when the client sends the placeholder
+//     back, so pointing the server at another host would hand them over.
 func sessionOnlyRoute(req *http.Request) bool {
 	path := req.URL.Path
 	switch {
 	case path == "/api/credentials",
 		path == "/api/tokens", strings.HasPrefix(path, "/api/tokens/"),
-		strings.HasPrefix(path, "/api/admin/"):
+		strings.HasPrefix(path, "/api/admin/"),
+		path == "/api/telemetry/test_message":
 		return true
-	case path == "/api/settings":
+	case path == "/api/settings", path == "/api/telemetry":
 		return req.Method != http.MethodGet && req.Method != http.MethodHead
 	}
 	return false

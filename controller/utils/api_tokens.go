@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -75,6 +76,10 @@ type tokenManager struct {
 	mu        sync.Mutex
 	byHash    map[string]*APIToken
 	persisted map[string]time.Time
+	// inflight holds a cancel func for every request a token is serving,
+	// so revoking it also ends long-lived ones such as the alert stream.
+	inflight map[string]map[uint64]context.CancelFunc
+	nextReq  uint64
 }
 
 func newTokenManager(store storage.Store, bucket string) (*tokenManager, error) {
@@ -87,6 +92,7 @@ func newTokenManager(store storage.Store, bucket string) (*tokenManager, error) 
 		now:       time.Now,
 		byHash:    make(map[string]*APIToken),
 		persisted: make(map[string]time.Time),
+		inflight:  make(map[string]map[uint64]context.CancelFunc),
 	}
 	err := store.List(bucket, func(_ string, data []byte) error {
 		var t APIToken
@@ -179,6 +185,10 @@ func (m *tokenManager) Delete(id string) error {
 		}
 		delete(m.byHash, hash)
 		delete(m.persisted, id)
+		for _, cancel := range m.inflight[id] {
+			cancel()
+		}
+		delete(m.inflight, id)
 		return nil
 	}
 	return fmt.Errorf("api token '%s': %w", id, storage.ErrDoesNotExist)
@@ -207,6 +217,42 @@ func (m *tokenManager) Validate(token string) (APITokenView, bool) {
 		}
 	}
 	return t.view(), true
+}
+
+// track returns a context for a request served by token id, which is
+// cancelled when the token is revoked, and a func to call when the request
+// ends.
+func (m *tokenManager) track(parent context.Context, id string) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(parent)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	live := false
+	for _, t := range m.byHash {
+		if t.ID == id {
+			live = true
+			break
+		}
+	}
+	if !live {
+		// Revoked between Validate and now.
+		cancel()
+		return ctx, cancel
+	}
+	if _, ok := m.inflight[id]; !ok {
+		m.inflight[id] = make(map[uint64]context.CancelFunc)
+	}
+	m.nextReq++
+	req := m.nextReq
+	m.inflight[id][req] = cancel
+	return ctx, func() {
+		cancel()
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		delete(m.inflight[id], req)
+		if len(m.inflight[id]) == 0 {
+			delete(m.inflight, id)
+		}
+	}
 }
 
 func isNotFound(err error) bool {

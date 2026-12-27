@@ -89,10 +89,20 @@ func TestAPITokenFlowThroughServerHandler(t *testing.T) {
 		{"POST", "/api/admin/reload", ""},
 		{"POST", "/api/admin/upgrade", `{"version":"1.0"}`},
 		{"POST", "/api/settings", `{"address":"127.0.0.1:1"}`},
+		// Saving telemetry keeps the stored secrets, so a new host would get them.
+		{"POST", "/api/telemetry", `{"mailer":{"server":"attacker.example"}}`},
+		{"POST", "/api/telemetry/test_message", ""},
 	} {
 		if rr := send(c.method, c.path, c.body, bearer, nil); rr.Code != http.StatusForbidden {
 			t.Fatalf("expected %s %s with a token to be forbidden, got %d", c.method, c.path, rr.Code)
 		}
+	}
+
+	// Reading the telemetry config (secrets masked) stays open to tokens.
+	// The fixture saves none, so the handler may answer 404: what matters is
+	// that auth let it through.
+	if rr := send("GET", "/api/telemetry", "", bearer, nil); rr.Code == http.StatusUnauthorized || rr.Code == http.StatusForbidden {
+		t.Fatalf("expected a token to read the telemetry config, got %d", rr.Code)
 	}
 
 	// Reading settings stays open to tokens. The fixture saves no settings,

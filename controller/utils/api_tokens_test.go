@@ -2,6 +2,7 @@ package utils
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -267,6 +268,76 @@ func TestRequireSession(t *testing.T) {
 	})(rr, httptest.NewRequest("POST", "/api/tokens", nil))
 	if rr.Code != http.StatusForbidden {
 		t.Fatalf("expected a request that skipped Authenticate to be forbidden, got %d", rr.Code)
+	}
+}
+
+// waitUntracked waits for the requests a token served to be untracked:
+// Authenticate does that just after the handler returns.
+func waitUntracked(t *testing.T, m *tokenManager) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		m.mu.Lock()
+		n := len(m.inflight)
+		m.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("expected no tracked requests left, got %d", n)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestRevokingATokenEndsItsOpenRequests(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "auth-token-revoke-stream-test.db")
+	store, authHandler := testAuthStore(t, dbPath, Credentials{User: "reef-pi", Password: "reef-pi"})
+	defer store.Close()
+	a := authHandler.(*auth)
+	created, err := a.tokens.Create("stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	started := make(chan struct{})
+	ended := make(chan struct{})
+	// Stands in for a long-lived handler such as the alert stream.
+	handler := a.Authenticate(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(ended)
+	})
+	req := httptest.NewRequest("GET", "/api/alerts", nil)
+	req.Header.Set("Authorization", "Bearer "+created.Token)
+	go handler(httptest.NewRecorder(), req)
+	<-started
+
+	if err := a.tokens.Delete(created.ID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ended:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected revoking the token to end its open request")
+	}
+	waitUntracked(t, a.tokens)
+
+	// A request that finishes on its own leaves nothing behind either.
+	other, err := a.tokens.Create("short")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req = httptest.NewRequest("GET", "/api/me", nil)
+	req.Header.Set("Authorization", "Bearer "+other.Token)
+	a.Authenticate(func(w http.ResponseWriter, r *http.Request) {})(httptest.NewRecorder(), req)
+	waitUntracked(t, a.tokens)
+
+	// A token revoked after Validate but before track gets a cancelled context.
+	ctx, done := a.tokens.track(context.Background(), created.ID)
+	defer done()
+	if ctx.Err() == nil {
+		t.Fatal("expected a context for a revoked token to be cancelled")
 	}
 }
 

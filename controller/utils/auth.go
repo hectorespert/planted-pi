@@ -164,7 +164,11 @@ func (a *auth) Authenticate(fn http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 			log.Printf("API Request:'%6s %s' from: %s auth=token:%q\n", req.Method, req.URL.String(), req.RemoteAddr, t.Name)
-			fn(w, withAuthMethod(req, authMethodToken))
+			// Revoking the token cancels this request's context, which
+			// also ends streams such as /api/alerts that are still open.
+			ctx, done := a.tokens.track(req.Context(), t.ID)
+			defer done()
+			fn(w, withAuthMethod(req.WithContext(ctx), authMethodToken))
 			return
 		}
 		log.Printf("API Request:'%6s %s' from: %s\n", req.Method, req.URL.String(), req.RemoteAddr)
