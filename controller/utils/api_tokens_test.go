@@ -333,11 +333,11 @@ func TestRevokingATokenEndsItsOpenRequests(t *testing.T) {
 	a.Authenticate(func(w http.ResponseWriter, r *http.Request) {})(httptest.NewRecorder(), req)
 	waitUntracked(t, a.tokens)
 
-	// A token revoked after Validate but before track gets a cancelled context.
-	ctx, done := a.tokens.track(context.Background(), created.ID)
-	defer done()
-	if ctx.Err() == nil {
-		t.Fatal("expected a context for a revoked token to be cancelled")
+	// A token revoked after Validate but before track is not live, so
+	// Authenticate refuses the request instead of running the handler.
+	if _, done, live := a.tokens.track(context.Background(), created.ID); live {
+		done()
+		t.Fatal("expected a revoked token not to be tracked as live")
 	}
 }
 

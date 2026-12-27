@@ -221,12 +221,11 @@ func (m *tokenManager) Validate(token string) (APITokenView, bool) {
 
 // track returns a context for a request served by token id, which is
 // cancelled when the token is revoked, and a func to call when the request
-// ends.
-func (m *tokenManager) track(parent context.Context, id string) (context.Context, func()) {
-	ctx, cancel := context.WithCancel(parent)
+// ends. live is false if the token was revoked after Validate: the request
+// must then be refused.
+func (m *tokenManager) track(parent context.Context, id string) (ctx context.Context, done func(), live bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	live := false
 	for _, t := range m.byHash {
 		if t.ID == id {
 			live = true
@@ -234,10 +233,9 @@ func (m *tokenManager) track(parent context.Context, id string) (context.Context
 		}
 	}
 	if !live {
-		// Revoked between Validate and now.
-		cancel()
-		return ctx, cancel
+		return nil, func() {}, false
 	}
+	ctx, cancel := context.WithCancel(parent)
 	if _, ok := m.inflight[id]; !ok {
 		m.inflight[id] = make(map[uint64]context.CancelFunc)
 	}
@@ -252,7 +250,7 @@ func (m *tokenManager) track(parent context.Context, id string) (context.Context
 		if len(m.inflight[id]) == 0 {
 			delete(m.inflight, id)
 		}
-	}
+	}, true
 }
 
 func isNotFound(err error) bool {
